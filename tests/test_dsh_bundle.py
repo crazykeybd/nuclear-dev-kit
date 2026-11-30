@@ -198,7 +198,7 @@ class DshRegisterSnippetTest(unittest.TestCase):
 
 
 class DshInstallLayoutTest(unittest.TestCase):
-    NAMES = 10
+    NAMES = 50
 
     def test_project_scope_writes_dot_dsh_skills(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

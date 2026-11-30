@@ -147,7 +147,8 @@ def plan_build(agent: Path, skip: bool, pnpm: str) -> Dict[str, Any]:
 SKILL_NAMES = [
     "nuclear-dev", "nuclear-setup", "nuclear-install", "nuclear-plan", "nuclear-requirements",
     "nuclear-design", "nuclear-implementation", "nuclear-test", "nuclear-vv", "nuclear-release",
-]
+
+] + ["p1-software-naming-review", "p1-software-naming-rules", "p2-config-management-plan-guide", "p2-kickoff-meeting-deck", "p2-management-standards-guide", "p3-requirements-analysis-report", "p3-requirements-review-sheet", "p3-requirements-traceability-matrix", "p4-design-report", "p4-design-review-sheet", "p4-theoretical-model-report", "p5-dev-notes", "p5-unit-test-execution-record", "p5-user-manual", "p6-static-defect-explanation", "p6-test-plan", "p6-test-report", "p6-testcase-review-sheet", "p6-unittest-execution-guide", "p7-data-attribute-list", "p7-data-description-file", "p7-data-error-correction", "p7-data-in-out-approval", "p7-data-maintenance", "p7-data-use-application", "p7-engineering-validation-record", "p7-vv-outline", "p7-vv-report", "p7-vv-review-sheet", "p8-release-baseline-a", "p8-release-baseline-b", "p8-release-baseline-method", "p8-release-baseline-nonsafety", "p8-release-process-guide", "p8-release-review-deck-a", "p8-release-review-deck-nonsafety", "p8-release-review-meeting-guide", "p9-script-description", "planning-report-template", "process-asset-router"]
 
 
 def present_skills(root: Path) -> List[str]:
@@ -166,7 +167,7 @@ def plan_skills(root: Path, refresh: bool) -> Dict[str, Any]:
     }
     if len(done) == len(SKILL_NAMES) and not refresh:
         step["needed"] = False
-        step["reason"] = "十个 Skill 已在位，跳过（需要重装时加 --refresh）"
+        step["reason"] = "核心与过程资产 Skill 已在位，跳过（需要重装时加 --refresh）"
         return step
     argv = [sys.executable, str(INSTALLER), "dsh", "--scope", "global", "--yes", "--json"]
     if done:

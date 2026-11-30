@@ -22,7 +22,8 @@ DEPLOY = REPO / "tools" / "deploy_nuclear_dev_agent.py"
 SKILLS = [
     "nuclear-dev", "nuclear-setup", "nuclear-install", "nuclear-plan", "nuclear-requirements",
     "nuclear-design", "nuclear-implementation", "nuclear-test", "nuclear-vv", "nuclear-release",
-]
+
+] + ["p1-software-naming-review", "p1-software-naming-rules", "p2-config-management-plan-guide", "p2-kickoff-meeting-deck", "p2-management-standards-guide", "p3-requirements-analysis-report", "p3-requirements-review-sheet", "p3-requirements-traceability-matrix", "p4-design-report", "p4-design-review-sheet", "p4-theoretical-model-report", "p5-dev-notes", "p5-unit-test-execution-record", "p5-user-manual", "p6-static-defect-explanation", "p6-test-plan", "p6-test-report", "p6-testcase-review-sheet", "p6-unittest-execution-guide", "p7-data-attribute-list", "p7-data-description-file", "p7-data-error-correction", "p7-data-in-out-approval", "p7-data-maintenance", "p7-data-use-application", "p7-engineering-validation-record", "p7-vv-outline", "p7-vv-report", "p7-vv-review-sheet", "p8-release-baseline-a", "p8-release-baseline-b", "p8-release-baseline-method", "p8-release-baseline-nonsafety", "p8-release-process-guide", "p8-release-review-deck-a", "p8-release-review-deck-nonsafety", "p8-release-review-meeting-guide", "p9-script-description", "planning-report-template", "process-asset-router"]
 
 FAKE_DSH = """#!/bin/sh
 case "$1" in

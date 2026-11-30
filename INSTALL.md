@@ -148,7 +148,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s <KIT>/tests
 
 ## 4. 把 Skill 装到宿主（推荐路径）
 
-安装器位于 `<KIT>/skills/nuclear-setup/scripts/install.py`，它只复制十个 Skill 目录，**不写宿主配置、不改项目源码、不生成批准文件**。便捷入口 `<KIT>/skills/nuclear-install/scripts/quickinstall.py` 在此基础上增加宿主自动检测、初始化与验证编排。
+安装器位于 `<KIT>/skills/nuclear-setup/scripts/install.py`，它一次复制全部 50 个 Skill 目录（10 个核能 + 40 个过程资产），**不写宿主配置、不改项目源码、不生成批准文件**。便捷入口 `<KIT>/skills/nuclear-install/scripts/quickinstall.py` 在此基础上增加宿主自动检测、初始化与验证编排。
 
 ### 4.0 一条命令安装（推荐）
 
@@ -196,7 +196,7 @@ py -3 "$env:KIT\skills\nuclear-setup\scripts\install.py" claude `
 
 预期 `"dry_run": true`、`"status": "planned"`，并在 `targets` 里列出 10 个目标路径。**这一步不写任何文件。**
 
-检查三件事：目标路径是否是你想要的、`conflicts` 是否为空、10 个 Skill 是否齐全。
+检查三件事：目标路径是否是你想要的、`conflicts` 是否为空、50 个 Skill（10 核能 + 40 过程资产）是否齐全。
 
 ### 4.3 确认后写入
 
@@ -265,7 +265,7 @@ A2A 面（远程 V&V）默认不启用：需要显式写导出策略、生成一
 
 DSH 与其他宿主有两处不同，其余步骤相同。
 
-**a) Skill 安装目标**：`dsh` 宿主把十个 Skill 复制到 DSH 内置 `@deepseek-ai/dsh-skill-filesystem` 的两个扫描根之一，装完新开 Session 即可看到。
+**a) Skill 安装目标**：`dsh` 宿主把 50 个 Skill（10 核能 + 40 过程资产）复制到 DSH 内置 `@deepseek-ai/dsh-skill-filesystem` 的两个扫描根之一，装完新开 Session 即可看到。
 
 ```bash
 # 项目级：<项目>/.dsh/skills
@@ -574,7 +574,7 @@ chcp 65001                             # cmd
 ```
 
 **Q：安装返回 `status: conflict`、退出码 1。**
-目标已存在。确认要覆盖时加 `--force`（会先备份到 `.nuclear-dev-kit-backups/<时间戳>/`）；或先手动删除对应的十个 Skill 目录。
+目标已存在。确认要覆盖时加 `--force`（会先备份到 `.nuclear-dev-kit-backups/<时间戳>/`）；或先手动删除对应的 Skill 目录。
 
 **Q：安装到项目级，但宿主里看不到 Skill。**
 项目级目录必须位于宿主的**项目根目录**。确认 `--project` 指向的是打开的那个项目；重启宿主或新开会话让 Skill 目录重新扫描。

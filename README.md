@@ -294,7 +294,7 @@ python3 nuclear-dev-kit/skills/nuclear-dev/scripts/nuclearctl.py --root <项目>
 | DSH（DeepSeek Harness） | `.dsh/skills` | `$DSH_HOME/skills` 或 `~/.dsh/skills` |
 | generic | `.agents/skills` | `~/.agents/skills` |
 
-`all` 会安装到所有目标，也按绝对路径去重。安装器只替换十个 Skill 子目录，不替换整个 `skills/`，并排除 `__pycache__` 与 `*.pyc`。
+`all` 会安装到所有目标，也按绝对路径去重。安装器默认一次替换全部 50 个 Skill 子目录（10 个核能 Skill + 40 个过程资产 Skill），不替换整个 `skills/`；加 `--no-process-assets` 可只装核心 10 个，并排除 `__pycache__` 与 `*.pyc`。
 
 ## 包结构
 

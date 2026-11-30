@@ -11,7 +11,7 @@
 | generic | `.agents/skills` | `~/.agents/skills` |
 | DeepSeek Harness (dsh) | `.dsh/skills` | `$DSH_HOME/skills` 或 `~/.dsh/skills` |
 
-安装器位于 `skills/nuclear-setup/scripts/install.py`，自动解析包含十个 Skill 的源目录。它只复制 Skill，不写宿主配置，不修改项目源码，不生成批准文件。便捷入口 `skills/nuclear-install/scripts/quickinstall.py` 封装了宿主检测、初始化与验证，底层调用同一个安装器。
+安装器位于 `skills/nuclear-setup/scripts/install.py`，自动解析包含核能与过程资产共 50 个 Skill 的源目录。它只复制 Skill，不写宿主配置，不修改项目源码，不生成批准文件。便捷入口 `skills/nuclear-install/scripts/quickinstall.py` 封装了宿主检测、初始化与验证，底层调用同一个安装器。
 
 ## 安装命令
 
@@ -35,7 +35,7 @@ python3 <本包>/skills/nuclear-setup/scripts/install.py all \
 
 默认是 dry-run；只有 `--yes` 且未显式指定 `--dry-run` 才写入。目标已存在时默认以冲突退出（码 `1`），确认覆盖时加 `--force`。覆盖前会在目标 Skill 根目录的 `.nuclear-dev-kit-backups/<UTC 时间戳>/` 下创建备份。
 
-安装器先预检全部目标，再在目标同一文件系统暂存十份 Skill，随后用 `os.replace()` 逐个原子替换；任一步失败会回滚已替换的目标。它只替换十个 Skill 子目录，不替换整个 `skills/`，并排除 `__pycache__` 和 `*.pyc`。
+安装器先预检全部目标，再在目标同一文件系统暂存全部 50 份 Skill，随后用 `os.replace()` 逐个原子替换；任一步失败会回滚已替换的目标。它一次替换全部 50 个 Skill 子目录，不替换整个 `skills/`，并排除 `__pycache__` 和 `*.pyc`。
 
 ## MCP 注册（可选）
 
@@ -87,7 +87,7 @@ python3 <本包>/skills/nuclear-install/scripts/register.py claude \
 | nuclear-test | 6584 | 1608 |
 | nuclear-release | 6419 | 1773 |
 | nuclear-dev | 6040 | 2152 |
-| nuclear-setup | 2370 | 5822 |
+| nuclear-setup | 2415 | 5777 |
 
 该上限由 `tests/test_skill_limits.py` 在回归测试中强制检查；新增或扩写 SKILL.md 时若超限，测试会失败。
 

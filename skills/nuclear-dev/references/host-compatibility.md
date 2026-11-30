@@ -11,7 +11,7 @@
 | generic | `.agents/skills` | `~/.agents/skills` |
 | DeepSeek Harness (dsh) | `.dsh/skills` | `$DSH_HOME/skills` 或 `~/.dsh/skills` |
 
-安装器位于 `skills/nuclear-setup/scripts/install.py`，源目录是包含十个 Skill 的 `skills/` 目录。安装器只复制 Skill，不写宿主配置，不修改项目源码，不生成批准文件。便捷入口 `skills/nuclear-install/scripts/quickinstall.py` 在此基础上增加宿主自动检测、初始化与验证编排，底层仍调用同一个安装器。
+安装器位于 `skills/nuclear-setup/scripts/install.py`，源目录是包含核能与过程资产共 50 个 Skill 的包。安装器只复制 Skill，不写宿主配置，不修改项目源码，不生成批准文件。便捷入口 `skills/nuclear-install/scripts/quickinstall.py` 在此基础上增加宿主自动检测、初始化与验证编排，底层仍调用同一个安装器。
 
 ## 安装命令
 
@@ -79,7 +79,7 @@ python3 <本包>/skills/nuclear-setup/scripts/install.py all --scope project --p
 | nuclear-test | 6584 | 1608 |
 | nuclear-release | 6419 | 1773 |
 | nuclear-dev | 6040 | 2152 |
-| nuclear-setup | 2370 | 5822 |
+| nuclear-setup | 2415 | 5777 |
 
 该上限由 `tests/test_skill_limits.py` 在回归测试中强制检查；新增或扩写 SKILL.md 时若超限，测试会失败。
 

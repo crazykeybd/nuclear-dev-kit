@@ -21,6 +21,23 @@ SKILL_NAMES = [
     "nuclear-vv",
     "nuclear-release",
 ]
+PROCESS_ASSET_NAMES = [
+    "p1-software-naming-review", "p1-software-naming-rules",
+    "p2-config-management-plan-guide", "p2-kickoff-meeting-deck", "p2-management-standards-guide",
+    "p3-requirements-analysis-report", "p3-requirements-review-sheet", "p3-requirements-traceability-matrix",
+    "p4-design-report", "p4-design-review-sheet", "p4-theoretical-model-report",
+    "p5-dev-notes", "p5-unit-test-execution-record", "p5-user-manual",
+    "p6-static-defect-explanation", "p6-test-plan", "p6-test-report",
+    "p6-testcase-review-sheet", "p6-unittest-execution-guide",
+    "p7-data-attribute-list", "p7-data-description-file", "p7-data-error-correction",
+    "p7-data-in-out-approval", "p7-data-maintenance", "p7-data-use-application",
+    "p7-engineering-validation-record", "p7-vv-outline", "p7-vv-report", "p7-vv-review-sheet",
+    "p8-release-baseline-a", "p8-release-baseline-b", "p8-release-baseline-method",
+    "p8-release-baseline-nonsafety", "p8-release-process-guide", "p8-release-review-deck-a",
+    "p8-release-review-deck-nonsafety", "p8-release-review-meeting-guide",
+    "p9-script-description", "planning-report-template", "process-asset-router",
+]
+ALL_SKILLS = SKILL_NAMES + PROCESS_ASSET_NAMES
 
 
 class InstallerTest(unittest.TestCase):
@@ -39,16 +56,16 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(payload["status"], "planned")
         self.assertTrue(payload["dry_run"])
-        self.assertEqual(len(payload["targets"]), len(SKILL_NAMES))
+        self.assertEqual(len(payload["targets"]), len(ALL_SKILLS))
         self.assertFalse(self.skills_root.exists())
 
-    def test_install_writes_ten_skills(self) -> None:
+    def test_install_writes_all_skills(self) -> None:
         code, payload, err = support.run_install(
             self.project, "claude", "--scope", "project", "--yes", "--json"
         )
         self.assertEqual(code, 0, err)
         self.assertEqual(payload["status"], "installed")
-        for name in SKILL_NAMES:
+        for name in ALL_SKILLS:
             self.assertTrue((self.skills_root / name / "SKILL.md").is_file(), name)
         copied = list(self.skills_root.rglob("*"))
         self.assertFalse(any(path.name == "__pycache__" for path in copied))
@@ -60,7 +77,7 @@ class InstallerTest(unittest.TestCase):
         code, payload, _ = support.run_install(self.project, "claude", "--scope", "project", "--yes", "--json")
         self.assertEqual(code, 1)
         self.assertEqual(payload["status"], "conflict")
-        self.assertEqual(len(payload["conflicts"]), len(SKILL_NAMES))
+        self.assertEqual(len(payload["conflicts"]), len(ALL_SKILLS))
 
     def test_force_creates_backup_before_overwrite(self) -> None:
         support.run_install(self.project, "claude", "--scope", "project", "--yes", "--json")
@@ -79,7 +96,7 @@ class InstallerTest(unittest.TestCase):
         )
         self.assertEqual(code, 0, err)
         self.assertEqual(sorted(payload["hosts"]), ["claude", "codex", "dsh", "opencode", "reasonix"])
-        self.assertEqual(len(payload["targets"]), len(SKILL_NAMES) * len(payload["hosts"]))
+        self.assertEqual(len(payload["targets"]), len(ALL_SKILLS) * len(payload["hosts"]))
 
     def test_one_failing_host_does_not_block_the_others(self) -> None:
         # codex 的项目级根目录是 .agents/skills；把 .agents 做成文件让它必然失败
@@ -95,6 +112,15 @@ class InstallerTest(unittest.TestCase):
                 (self.project / root / "skills" / "nuclear-dev" / "SKILL.md").is_file(), root
             )
         self.assertTrue((self.project / ".agents").is_file())
+
+    def test_process_assets_opt_out_installs_only_core(self) -> None:
+        code, payload, err = support.run_install(
+            self.project, "claude", "--scope", "project", "--json", "--no-process-assets"
+        )
+        self.assertEqual(code, 0, err)
+        self.assertEqual(payload["core_skill_count"], 10)
+        self.assertEqual(payload["process_asset_count"], 0)
+        self.assertEqual(len(payload["targets"]), len(SKILL_NAMES))
 
     def test_project_scope_requires_project_argument(self) -> None:
         completed = support.run_script(

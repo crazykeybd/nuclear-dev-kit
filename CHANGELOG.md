@@ -10,6 +10,7 @@
 
 ### 新增
 
+- **安装器同步过程资产**：`nuclear-setup/scripts/install.py` 与 `tools/deploy_nuclear_dev_agent.py` 现在一次安装 10 个核能 Skill + 40 个过程资产 Skill（共 50 个）；`--no-process-assets` 可退回到仅装核心。
 - **人工签署台重新签署**：已签署阶段现在可在首页点"重新签署"（向导需显式输入 `re-sign`）；旧批准先归档到 `approvals/archive/` 并写 `human-resign` 审计，不再提示"批准文件已存在"死路。
 - **人工签署台（approval-desk）**：提供本地 Web 签署台（仅 127.0.0.1）与终端交互向导，真人填写/核对签署信息后生成合规批准 JSON，实时计算 SHA-256、写审计线索。明确不代签、不自动批准、不绕过门禁。
 - **过程资产库独立包**：`process-assets/` 收录由过程资产库 V5.0 切分出的 40 个文档模板/指引 Skill（p1–p9 + `process-asset-router`），按七阶段映射；提供只读查询 `assetctl.py` 与独立安装器，默认 dry-run，不影响核心十个 Skill 与门禁判定。阶段 Skill 与 agent prompt 加入条件引用。

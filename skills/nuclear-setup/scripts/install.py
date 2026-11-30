@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把 nuclear-dev-kit 的十个 Skill 安装到受支持的 Agent 宿主。"""
+"""把 nuclear-dev-kit 的核心 Skill 与过程资产库 Skill 安装到受支持的 Agent 宿主。"""
 
 import argparse
 import json
@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 SKILLS_ROOT = PACKAGE_ROOT
 SOURCE_ROOT = SKILLS_ROOT / "skills" if (SKILLS_ROOT / "skills").is_dir() else SKILLS_ROOT
+# 安装到宿主时 PACKAGE_ROOT 是宿主 skill 根，process-assets 的源技能已被平铺到同一目录。
+PROCESS_ASSETS_ROOT = PACKAGE_ROOT.parent / "process-assets" / "skills"
 SKILL_NAMES = [
     "nuclear-dev",
     "nuclear-setup",
@@ -28,6 +30,29 @@ SKILL_NAMES = [
 ]
 HOSTS = ["claude", "codex", "opencode", "reasonix", "generic", "dsh"]
 BACKUP_DIR = ".nuclear-dev-kit-backups"
+
+
+# 过程资产库 Skill（p1–p9 + 路由器 + 策划报告模板），与核心 Skill 同步安装。
+PROCESS_ASSET_NAMES = [
+    "p1-software-naming-review", "p1-software-naming-rules",
+    "p2-config-management-plan-guide", "p2-kickoff-meeting-deck", "p2-management-standards-guide",
+    "p3-requirements-analysis-report", "p3-requirements-review-sheet", "p3-requirements-traceability-matrix",
+    "p4-design-report", "p4-design-review-sheet", "p4-theoretical-model-report",
+    "p5-dev-notes", "p5-unit-test-execution-record", "p5-user-manual",
+    "p6-static-defect-explanation", "p6-test-plan", "p6-test-report",
+    "p6-testcase-review-sheet", "p6-unittest-execution-guide",
+    "p7-data-attribute-list", "p7-data-description-file", "p7-data-error-correction",
+    "p7-data-in-out-approval", "p7-data-maintenance", "p7-data-use-application",
+    "p7-engineering-validation-record", "p7-vv-outline", "p7-vv-report", "p7-vv-review-sheet",
+    "p8-release-baseline-a", "p8-release-baseline-b", "p8-release-baseline-method",
+    "p8-release-baseline-nonsafety", "p8-release-process-guide", "p8-release-review-deck-a",
+    "p8-release-review-deck-nonsafety", "p8-release-review-meeting-guide",
+    "p9-script-description", "planning-report-template", "process-asset-router",
+]
+
+
+def process_asset_names() -> List[str]:
+    return list(PROCESS_ASSET_NAMES)
 
 
 class InstallError(Exception):
@@ -145,11 +170,14 @@ def iter_source_files(source: Path) -> List[Tuple[Path, str]]:
     return files
 
 
-def validate_sources() -> List[Tuple[str, Path]]:
+def validate_sources(include_process_assets: bool = True) -> List[Tuple[str, Path]]:
     sources: List[Tuple[str, Path]] = []
     missing = []
-    for name in SKILL_NAMES:
+    for name in SKILL_NAMES + (process_asset_names() if include_process_assets else []):
+        # 过程资产在源包里位于 process-assets/skills/，安装到宿主后与核心平铺在 SOURCE_ROOT。
         source = SOURCE_ROOT / name
+        if not (source / "SKILL.md").is_file() and PROCESS_ASSETS_ROOT.is_dir():
+            source = PROCESS_ASSETS_ROOT / name
         marker = source / "SKILL.md"
         if not source.is_dir() or not marker.is_file():
             missing.append(str(marker))
@@ -160,11 +188,11 @@ def validate_sources() -> List[Tuple[str, Path]]:
     return sources
 
 
-def target_plan(hosts: Sequence[Tuple[str, Path]], force: bool) -> Tuple[List[Dict[str, Any]], List[str]]:
+def target_plan(hosts: Sequence[Tuple[str, Path]], force: bool, include_process_assets: bool = True) -> Tuple[List[Dict[str, Any]], List[str]]:
     targets: List[Dict[str, Any]] = []
     conflicts: List[str] = []
     for host, root in hosts:
-        for name, source in validate_sources():
+        for name, source in validate_sources(include_process_assets):
             destination = root / name
             exists = destination.exists() or destination.is_symlink()
             if exists and not force:
@@ -302,7 +330,7 @@ def install_by_host(
 
 def build_parser() -> ChineseArgumentParser:
     parser = ChineseArgumentParser(
-        description="把 nuclear-dev-kit 的十个 Skill 安装到 Claude Code、Codex、opencode、Reasonix 或通用 Agent。",
+        description="把 nuclear-dev-kit 的十个核能 Skill 与过程资产库 Skill 安装到受支持的 Agent 宿主。",
         epilog=(
             "安全边界: 默认 dry-run；只有 --yes 且未显式指定 --dry-run 才写入。\n"
             "安装器不修改宿主配置、项目源码或批准文件。"
@@ -315,6 +343,7 @@ def build_parser() -> ChineseArgumentParser:
     parser.add_argument("--dry-run", action="store_true", help="只预检并输出计划，不写入文件")
     parser.add_argument("--yes", action="store_true", help="确认执行写入")
     parser.add_argument("--force", action="store_true", help="允许备份并覆盖已存在的同名 Skill")
+    parser.add_argument("--no-process-assets", action="store_true", help="只安装十个 nuclear-* Skill，不同步过程资产库")
     parser.add_argument("--json", action="store_true", help="以 JSON 输出结果")
     return parser
 
@@ -324,12 +353,15 @@ def execute(args: argparse.Namespace) -> Tuple[int, Dict[str, Any]]:
         raise InstallError("project 范围必须提供 --project")
     project = args.project if args.scope == "project" else None
     roots = resolve_roots(args.host, args.scope, project)
-    targets, conflicts = target_plan(roots, args.force)
+    include_assets = not args.no_process_assets
+    targets, conflicts = target_plan(roots, args.force, include_assets)
     dry_run = args.dry_run or not args.yes
     payload: Dict[str, Any] = {
         "ok": not conflicts,
         "dry_run": dry_run,
         "hosts": [name for name, _ in roots],
+        "core_skill_count": len(SKILL_NAMES),
+        "process_asset_count": len(process_asset_names()) if include_assets else 0,
         "targets": targets,
         "conflicts": conflicts,
         "status": "conflict" if conflicts else ("planned" if dry_run else "installed"),
@@ -351,7 +383,8 @@ def execute(args: argparse.Namespace) -> Tuple[int, Dict[str, Any]]:
 def print_human(payload: Dict[str, Any]) -> None:
     print("状态: %s" % payload["status"])
     print("宿主: %s" % ", ".join(payload["hosts"]))
-    print("目标数: %d" % len(payload["targets"]))
+    print("目标数: %d（核心 %d + 过程资产 %d）" % (
+        len(payload["targets"]), payload.get("core_skill_count", 0), payload.get("process_asset_count", 0)))
     if payload["conflicts"]:
         print("冲突:")
         for conflict in payload["conflicts"]:

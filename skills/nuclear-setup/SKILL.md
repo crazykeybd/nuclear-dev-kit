@@ -15,7 +15,7 @@ metadata:
 
 ## 目标
 
-建立项目中的 `.nuclear-dev` 门禁工作区，或把 `skills/` 下十个 Skill 安装到指定宿主。此 Skill 不进行工程批准，也不修改项目源码。
+建立项目中的 `.nuclear-dev` 门禁工作区，或把 `skills/` 下的核能 Skill 与过程资产库共 50 个 Skill 安装到指定宿主。此 Skill 不进行工程批准，也不修改项目源码。
 
 日常安装/升级建议先使用 `nuclear-install`：它自动检测宿主、预览、写入、初始化并验证，底层仍调用本目录的 `scripts/install.py`。
 
@@ -45,7 +45,7 @@ python3 <SKILL_DIR>/scripts/install.py <claude|codex|opencode|reasonix|generic|d
 
 安装后检查：
 
-1. 每个目标目录都有 `SKILL.md`，且十个 Skill 均可读。
+1. 每个目标目录都有 `SKILL.md`，且全部 50 个 Skill 均可读。
 2. `nuclearctl.py --root <项目> status --json` 能返回七阶段状态。
 3. 工具无法执行时如实报告，不把静态复制说成门禁通过。
 4. 新会话中运行一次 `nuclear-plan` 的只读检查；只有状态与门禁结果真实通过才继续下一阶段。
