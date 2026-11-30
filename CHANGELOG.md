@@ -10,6 +10,7 @@
 
 ### 新增
 
+- **人工签署台（approval-desk）**：提供本地 Web 签署台（仅 127.0.0.1）与终端交互向导，真人填写/核对签署信息后生成合规批准 JSON，实时计算 SHA-256、写审计线索。明确不代签、不自动批准、不绕过门禁。
 - **过程资产库独立包**：`process-assets/` 收录由过程资产库 V5.0 切分出的 40 个文档模板/指引 Skill（p1–p9 + `process-asset-router`），按七阶段映射；提供只读查询 `assetctl.py` 与独立安装器，默认 dry-run，不影响核心十个 Skill 与门禁判定。阶段 Skill 与 agent prompt 加入条件引用。
 - **核工程领域参考（按需加载）**：在 `skills/nuclear-dev/references/` 增加 15 篇领域参考与总索引
   `domain-index.md`，覆盖安全分级、适用标准、物理模型、核数据、数值方法、守恒、并行、HPC、

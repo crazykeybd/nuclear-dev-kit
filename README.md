@@ -60,6 +60,20 @@ python3 process-assets/scripts/install.py dsh --scope global --yes --json
 - 资产 Skill 生成的 DOCX/XLSX/PPTX 若被阶段产物引用，仍需用 `nuclearctl.py evidence add` 登记真实证据；文档本身不等于门禁通过，评审单签字仍由真人完成。
 - 该包由 `tools/split_process_assets.py` 从合并导出确定性生成，`--check` 可校验一致性。
 
+## 人工签署台（交互式批准）
+
+七阶段批准文件现在可通过真人操作的界面/向导生成，不再手抄 JSON 与 SHA-256：
+
+```bash
+# 本地 Web 签署台（仅 127.0.0.1，默认 8765 端口）
+python3 approval-desk/scripts/approve-web.py --root /path/to/project
+
+# 无浏览器时的终端向导
+python3 approval-desk/scripts/approve-wizard.py --root /path/to/project --stage plan
+```
+
+签署台实时计算哈希、校验格式、写入 `.nuclear-dev/approvals/<stage>.json` 与审计线索；**只把真人填写并确认的信息格式化，不代签、不自动批准、不绕过门禁**。详见 [approval-desk/README.md](approval-desk/README.md)。
+
 ## 快速开始
 
 要求 Python 3.7.3 或更高版本，仅使用标准库。
@@ -323,6 +337,7 @@ nuclear-dev-kit/
     check_reasonix_deploy.py # 校验 Reasonix 部署片段
     check_nuclear_dev_agent.py # 校验 agent 包的身份、核能模块与来源记录
     deploy_nuclear_dev_agent.py      # 一条命令部署「核能门禁 + nuclear-dev-agent」
+  approval-desk/                     # 真人签署台：本地 Web + 终端向导，写批准 JSON 与审计线索
   process-assets/                    # 独立包：40 个过程资产文档模板 Skill（p1–p9 + 路由器）
     README.md / STAGE-MAPPING.md     # 包说明与七阶段映射
     skills/<pX-*>/SKILL.md           # 40 个正式文档模板/指引
