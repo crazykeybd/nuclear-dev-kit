@@ -58,6 +58,13 @@ def main(argv: List[str]) -> int:
             stage = ask("输入阶段名")
             if stage not in core.STAGES:
                 raise core.DeskError("未知阶段: %s" % stage)
+        existing = core.existing_approval(root, stage)
+        if existing:
+            print("\n[已签署] 现有批准：%s · %s · %s"
+                  % (existing.get("approver") or "未知", existing.get("date", "")[:19], existing["path"]))
+            again = ask("这是重新签署，旧批准将归档且写重新签署审计；确认继续请输入 re-sign")
+            if again != "re-sign":
+                raise core.DeskError("未确认重新签署，未改动任何批准文件")
         draft = core.build_draft(root, stage)
         scope = ask_scope(root, draft)
         draft = core.build_draft(root, stage, scope)
@@ -76,14 +83,15 @@ def main(argv: List[str]) -> int:
             raise core.DeskError("未取得真人明确确认，未写入任何批准文件")
         fields["human_confirm"] = "1"
         approval = core.compose_approval(draft, fields)
-        path, audit_ok = core.write_approval(root, stage, approval)
-        payload = {"ok": True, "stage": stage, "approval": str(path), "audit_written": audit_ok}
+        path, audit_ok = core.write_approval(root, stage, approval, replace=bool(existing))
+        payload = {"ok": True, "stage": stage, "approval": str(path), "audit_written": audit_ok,
+                   "re_signed": bool(existing)}
         if not audit_ok:
             payload["warning"] = "审计线索写入失败；批准已写入，请人工检查 .nuclear-dev/audit"
         if args.json:
             print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
         else:
-            print("已写入批准文件: %s" % path)
+            print("%s: %s" % ("已重新签署（旧批准已归档）" if existing else "已写入批准文件", path))
             if not audit_ok:
                 print("警告: 审计线索写入失败，请人工检查 .nuclear-dev/audit")
         return 0

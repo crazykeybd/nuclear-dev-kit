@@ -96,11 +96,16 @@ class DeskHandler(BaseHTTPRequestHandler):
         else:
             rows = []
             for stage in core.STAGES:
-                path = core.approval_path(root, stage)
-                status = "已签署" if path.is_file() else "未签署"
-                rows.append("<li>%s (%s) — %s</li>" % (esc(stage), esc(core.STAGE_LABELS[stage]), status))
+                existing = core.existing_approval(root, stage)
+                if existing:
+                    rows.append("<li>%s (%s) — <strong>已签署</strong>（%s，%s · <a href='/form?stage=%s&replace=1'>重新签署</a>）</li>"
+                                % (esc(stage), esc(core.STAGE_LABELS[stage]), esc(existing.get("approver") or "未知签署人"),
+                                   esc(existing.get("date", "")[:10]), esc(stage)))
+                else:
+                    rows.append("<li>%s (%s) — 未签署</li>" % (esc(stage), esc(core.STAGE_LABELS[stage])))
             body = """<div class="warning"><strong>签署人须知</strong>：本工具只把<strong>你本人填写并确认</strong>的信息格式化为批准文件；
-它不替任何人批准，不自动生成批准，也不被智能体调用。请逐一核对文件哈希与内容后签署。</div>
+它不替任何人批准，不自动生成批准，也不被智能体调用。请逐一核对文件哈希与内容后签署。<br>
+<strong>重新签署</strong>会先把旧批准归档到 <code>approvals/archive/</code> 并写一条重新签署审计，旧件不会丢失。</div>
 <h2>选择要签署的阶段</h2><ul>%s</ul>
 <p>点击阶段进入签署表单（每个阶段一套表单）。</p>""" % ("".join(rows))
             body += '<h2>开始</h2><form action="/form" method="get"><label>阶段</label><select name="stage">'
@@ -111,18 +116,26 @@ class DeskHandler(BaseHTTPRequestHandler):
     def _get_form(self, query: Dict[str, List[str]]) -> None:
         root = self._root()
         stage = (query.get("stage") or [""])[0]
+        replace = (query.get("replace") or [""])[0] == "1"
         try:
             draft = core.build_draft(root, stage)
         except core.DeskError as exc:
             self._send(page("操作未完成", '<div class="error">%s</div><a href="/">返回</a>' % esc(exc)))
             return
+        existing = core.existing_approval(root, stage) if replace else {}
+        replace_warning = ""
+        if existing:
+            replace_warning = ('<div class="warning"><strong>重新签署</strong>：现有批准由 %s 于 %s 签署；'
+                               '签署后旧件归档到 <code>approvals/archive/</code>。'
+                               '确认新产物已变化或确需改签，才继续。</div>'
+                               % (esc(existing.get("approver") or "未知"), esc(existing.get("date", "")[:19])))
         scope_html = "".join(
             '<li><label><input type="checkbox" name="scope" value="%s" %s>%s</label></li>'
             % (esc(path), "checked" if path in draft["scope"] else "", esc(path))
             for path in draft["candidates"]
         )
-        body = """<div class="warning">当前阶段产物 <code>%s</code> 必选；哈希由服务端实时计算，不接受手工填写。</div>
-<form action="/review" method="get"><input type="hidden" name="stage" value="%s">
+        body = """%s<div class="warning">当前阶段产物 <code>%s</code> 必选；哈希由服务端实时计算，不接受手工填写。</div>
+<form action="/review" method="get"><input type="hidden" name="stage" value="%s"><input type="hidden" name="replace" value="%s">
 <h2>选择 scope（可多选，至少包含当前阶段产物）</h2><ul>%s</ul>
 <h2>填写签署人信息（真实人员）</h2>
 <label>真实姓名</label><input type="text" name="name" required>
@@ -131,12 +144,13 @@ class DeskHandler(BaseHTTPRequestHandler):
 <label>资质/证书编号（可选）</label><input type="text" name="credential">
 <label>审查声明</label><input type="text" name="statement" value="本人已独立审查上述产物，同意批准该阶段。" required>
 <button type="submit">下一步：核对并签署</button></form>""" % (
-            esc(draft["artifact"]), esc(stage), scope_html)
+            replace_warning, esc(draft["artifact"]), esc(stage), "1" if replace else "0", scope_html)
         self._send(page("签署表单 · %s" % stage, body))
 
     def _get_review(self, query: Dict[str, List[str]]) -> None:
         root = self._root()
         stage = (query.get("stage") or [""])[0]
+        replace = (query.get("replace") or [""])[0] == "1"
         scope = query.get("scope") or None
         try:
             draft = core.build_draft(root, stage, scope)
@@ -148,17 +162,20 @@ class DeskHandler(BaseHTTPRequestHandler):
         hidden = "".join('<input type="hidden" name="scope" value="%s">' % esc(p) for p in draft["scope"])
         fields = "".join('<input type="hidden" name="%s" value="%s">' % (esc(k), esc(query.get(k, [""])[0]))
                          for k in ("name", "role", "organization", "credential", "statement"))
-        body = """<div class="warning">请逐一核对你填写的信息与下面的文件哈希。一旦签署，产物变化会使批准失效。</div>
+        replace_note = ('<div class="warning"><strong>这是重新签署</strong>：按下确认后，现有批准将被归档，'
+                        '新批准覆盖原文件；请确认你确需改签。</div>') if replace else ""
+        body = """%s<div class="warning">请逐一核对你填写的信息与下面的文件哈希。一旦签署，产物变化会使批准失效。</div>
 <h2>待签文件（实时 SHA-256）</h2><ul>%s</ul>
 <h2>签署人</h2><p>%s · %s · %s</p><p>声明：%s</p>
-<form action="/sign" method="post"><input type="hidden" name="stage" value="%s">%s%s
+<form action="/sign" method="post"><input type="hidden" name="stage" value="%s"><input type="hidden" name="replace" value="%s">%s%s
 <label><input type="checkbox" name="human_confirm" value="1" required>%s</label>
-<button type="submit">确认签署并写入批准文件</button></form>
+<button type="submit">%s</button></form>
 <p><a href="/">取消</a></p>""" % (
-            hash_lines,
+            replace_note, hash_lines,
             esc(query.get("name", [""])[0]), esc(query.get("role", [""])[0]),
             esc(query.get("organization", [""])[0]), esc(query.get("statement", [""])[0]),
-            esc(stage), hidden, fields, esc(core.CONFIRM_TEXT))
+            esc(stage), "1" if replace else "0", hidden, fields, esc(core.CONFIRM_TEXT),
+            "确认重新签署并归档旧批准" if replace else "确认签署并写入批准文件")
         self._send(page("核对并签署 · %s" % stage, body))
 
     def _post_sign(self, fields: Dict[str, str]) -> None:
@@ -167,12 +184,17 @@ class DeskHandler(BaseHTTPRequestHandler):
         scope = [value for key, value in fields.items() if key == "scope"] or None
         draft = core.build_draft(root, stage, scope)
         approval = core.compose_approval(draft, fields)
-        path, audit_ok = core.write_approval(root, stage, approval, audit_actor="approval-desk-web")
-        body = '<div class="ok">已写入批准文件：<code>%s</code></div>' % esc(path.relative_to(root))
+        replace = fields.get("replace") == "1"
+        path, audit_ok = core.write_approval(root, stage, approval, audit_actor="approval-desk-web", replace=replace)
+        action = "重新签署" if replace else "已写入批准文件"
+        title = "重新签署完成" if replace else "签署完成"
+        body = '<div class="ok">%s：<code>%s</code></div>' % (action, esc(path.relative_to(root)))
+        if replace:
+            body += '<div class="warning">旧批准已归档到 <code>.nuclear-dev/approvals/archive/</code>，审计记录为 <code>human-resign</code>。</div>'
         if not audit_ok:
             body += '<div class="warning">审计线索写入失败；批准已写入，请人工检查 <code>.nuclear-dev/audit</code>。</div>'
         body += '<p><a href="/">返回签署台</a></p>'
-        self._send(page("签署完成", body))
+        self._send(page(title, body))
 
 
 def main(argv: List[str]) -> int:

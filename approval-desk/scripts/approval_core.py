@@ -54,6 +54,26 @@ def approval_path(root: Path, stage: str) -> Path:
     return state_dir(root) / "approvals" / (stage + ".json")
 
 
+def existing_approval(root: Path, stage: str) -> Dict[str, Any]:
+    """读取现有批准摘要，供签署台显示"已签署/可重新签署"；文件不存在或不可读时返回 {}。"""
+    path = approval_path(root, stage)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return {"path": path.relative_to(root).as_posix(), "unreadable": True}
+    return {
+        "path": path.relative_to(root).as_posix(),
+        "approver": str(data.get("approver", {}).get("name", "")),
+        "organization": str(data.get("approver", {}).get("organization", "")),
+        "date": str(data.get("date", "")),
+        "statement": str(data.get("statement", "")),
+        "scope": list(data.get("scope", [])),
+        "sha256": sha256_file(path),
+    }
+
+
 def workspace_files(root: Path) -> List[str]:
     """.nuclear-dev 下可用于 scope 的候选文件（相对 .nuclear-dev）。"""
     base = state_dir(root)
@@ -175,24 +195,56 @@ def _precheck(root: Path, stage: str, approval: Dict[str, Any]) -> List[str]:
     return errors
 
 
-def write_approval(root: Path, stage: str, approval: Dict[str, Any], audit_actor: str = "approval-desk") -> Tuple[Path, bool]:
-    """写批准 JSON 与审计线索；调用方必须已取得真人确认。返回 (路径, 审计是否写入成功)。"""
+def archive_existing(root: Path, stage: str) -> Tuple[Path, str]:
+    """把现有批准归档到 approvals/archive/，返回 (归档路径, 原文件 SHA-256)。返回 None 表示原本没有批准。"""
+    path = approval_path(root, stage)
+    if not path.is_file():
+        return None, None
+    old = path.read_bytes()
+    digest = hashlib.sha256(old).hexdigest()
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    archive_dir = approval_path(root, stage).parent / "archive"
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    target = archive_dir / ("%s-%s.json" % (stage, stamp))
+    if target.exists():
+        target = archive_dir / ("%s-%s-%s.json" % (stage, stamp, digest[:8]))
+    target.write_bytes(old)
+    return target, digest
+
+
+def write_approval(root: Path, stage: str, approval: Dict[str, Any], audit_actor: str = "approval-desk",
+                   replace: bool = False) -> Tuple[Path, bool]:
+    """写批准 JSON 与审计线索；调用方必须已取得真人确认。返回 (路径, 审计是否写入成功)。
+
+    replace=False：目标已存在则拒绝（默认，防止意外覆盖）。
+    replace=True：先归档旧批准（保留审计痕迹），再原子写新批准；仍需真人显式确认。
+    """
     errors = _precheck(root, stage, approval)
     if errors:
         raise DeskError("批准预检失败：" + "；".join(errors[:4]))
     path = approval_path(root, stage)
-    if path.exists():
+    existing = path.is_file()
+    if existing and not replace:
         raise DeskError("批准文件已存在，请先人工处理：%s" % path.relative_to(root))
+    archived, replaced_hash = archive_existing(root, stage) if existing else (None, None)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = (json.dumps(approval, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-    with os.fdopen(fd, "wb") as stream:
-        stream.write(payload)
-    audit_ok = _append_audit(root, stage, approval, audit_actor)
+    if existing:
+        # 先写临时文件再替换，避免半写状态。
+        temp = path.with_suffix(".json.tmp")
+        temp.write_bytes(payload)
+        os.replace(str(temp), str(path))
+    else:
+        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+    audit_ok = _append_audit(root, stage, approval, audit_actor,
+                             replaced_sha256=replaced_hash, archived=str(archived.relative_to(root)) if archived else None)
     return path, audit_ok
 
 
-def _append_audit(root: Path, stage: str, approval: Dict[str, Any], actor: str) -> bool:
+def _append_audit(root: Path, stage: str, approval: Dict[str, Any], actor: str,
+                  replaced_sha256: str = None, archived: str = None) -> bool:
     """审计是线索不是证据：写失败只返回 False，不改变批准结果。"""
     try:
         from nuclearproto.audit import AuditLog
@@ -208,8 +260,10 @@ def _append_audit(root: Path, stage: str, approval: Dict[str, Any], actor: str) 
                 "scope": approval["scope"],
                 "artifact_sha256": approval["artifact_sha256"],
                 "approval_path": approval_path(root, stage).relative_to(root).as_posix(),
+                "replaced_sha256": replaced_sha256,
+                "archived": archived,
             },
-            phase="human-signature",
+            phase="human-resign" if replaced_sha256 else "human-signature",
             ok=True,
         )
         return True

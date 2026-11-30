@@ -79,9 +79,36 @@ class ApprovalDeskTest(unittest.TestCase):
         self.assertEqual(saved["scope"][0], "stages/design/design.json")
         # 用冻结内核复核：批准记录本身必须被接受
         self.assertEqual(support.nuclearlib.validate_approval(self.root, "design"), [])
-        # 重复签署被拒绝
+        # 默认重复签署仍被拒绝（必须显式 replace）
         with self.assertRaises(self.core.DeskError):
             self.core.write_approval(self.root, "design", approval)
+
+    def test_resign_archives_old_approval_and_keeps_gate_valid(self) -> None:
+        draft = self._draft("implementation")
+        fields = {"name": "首次签署人", "role": "批准人", "organization": "独立 QA", "statement": "首次批准", "human_confirm": "1"}
+        first = self.core.compose_approval(draft, fields)
+        path, _ = self.core.write_approval(self.root, "implementation", first)
+        first_bytes = path.read_bytes()
+
+        # 产物变化 → 重新生成 draft（哈希更新），显式 replace=True 才允许重签
+        artifact = self.root / ".nuclear-dev" / support.STAGE_ARTIFACTS["implementation"]
+        artifact.write_text('{"schema_version": 1, "revised": true}\n', encoding="utf-8")
+        draft2 = self._draft("implementation")
+        second = self.core.compose_approval(draft2, {"name": "重新签署人", "role": "批准人",
+            "organization": "独立 QA", "statement": "复核后重新批准", "human_confirm": "1"})
+        path2, audit_ok = self.core.write_approval(self.root, "implementation", second, replace=True)
+        self.assertEqual(path2, path)
+        self.assertTrue(audit_ok)
+        # 旧批准被归档且内容一致
+        archives = list(path.parent.glob("archive/implementation-*.json"))
+        self.assertEqual(len(archives), 1)
+        self.assertEqual(archives[0].read_bytes(), first_bytes)
+        # 新批准可被冻结内核接受
+        saved = json.loads(path2.read_text(encoding="utf-8"))
+        self.assertEqual(saved["approver"]["name"], "重新签署人")
+        self.assertEqual(support.nuclearlib.validate_approval(self.root, "implementation"), [])
+        # 摘要 helper 显示已签署
+        self.assertEqual(self.core.existing_approval(self.root, "implementation")["approver"], "重新签署人")
 
     def test_changed_artifact_invalidates_draft_hash(self) -> None:
         draft = self._draft()
@@ -135,6 +162,44 @@ class ApprovalDeskTest(unittest.TestCase):
             approval = json.loads((self.root / ".nuclear-dev" / "approvals" / "test.json").read_text(encoding="utf-8"))
             self.assertEqual(approval["approver"]["name"], "人机签署员")
             self.assertEqual(support.nuclearlib.validate_approval(self.root, "test"), [])
+        finally:
+            proc.terminate()
+            proc.wait(timeout=5)
+
+    def test_web_desk_resign_via_replace_flow(self) -> None:
+        port = 18872
+        # 先签一次
+        draft = self._draft("release")
+        first = self.core.compose_approval(draft, {"name": "首次签署", "role": "批准人", "organization": "QA",
+                                                   "statement": "首次", "human_confirm": "1"})
+        self.core.write_approval(self.root, "release", first)
+        proc = subprocess.Popen([sys.executable, str(WEB), "--root", str(self.root),
+                                 "--port", str(port), "--no-browser"],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            deadline = time.time() + 8
+            while time.time() < deadline:
+                try:
+                    urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=1).close()
+                    break
+                except Exception:
+                    if proc.poll() is not None:
+                        self.fail("Web 签署台启动失败: %s" % proc.stderr.read()[:500])
+                    time.sleep(0.2)
+            base = "http://127.0.0.1:%d" % port
+            index = urllib.request.urlopen(base).read().decode("utf-8")
+            self.assertIn("重新签署", index)
+            form = urllib.request.urlopen(base + "/form?stage=release&replace=1").read().decode("utf-8")
+            self.assertIn("name=\"replace\" value=\"1\"", form)
+            fields = {"stage": "release", "replace": "1", "scope": "stages/release/release.json",
+                      "name": "再次签署", "role": "批准人", "organization": "QA",
+                      "statement": "重新批准", "human_confirm": "1"}
+            result = urllib.request.urlopen(urllib.request.Request(base + "/sign",
+                data=urllib.parse.urlencode(fields).encode("utf-8"))).read().decode("utf-8")
+            self.assertIn("重新签署", result)
+            approval = json.loads((self.root / ".nuclear-dev" / "approvals" / "release.json").read_text(encoding="utf-8"))
+            self.assertEqual(approval["approver"]["name"], "再次签署")
+            self.assertEqual(len(list((self.root / ".nuclear-dev" / "approvals" / "archive").glob("release-*.json"))), 1)
         finally:
             proc.terminate()
             proc.wait(timeout=5)

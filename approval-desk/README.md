@@ -34,9 +34,18 @@ python3 approval-desk/scripts/approve-wizard.py --root /path/to/project --stage 
 
 向导会列出候选文件、实时算哈希、预览、要求输入完整确认语句后才写入。管道/非交互输入不够时直接报错退出，不会默默签出文件。
 
+## 重新签署（产物变化或需要改签）
+
+签署台首页对已签署阶段显示"重新签署"链接；终端向导检测到已有批准时也会要求输入 `re-sign` 才继续。
+
+- 默认写入仍**拒绝覆盖**：`write_approval(..., replace=False)` 遇已存在文件报错，防止误操作。
+- 显式重新签署：旧批准**先归档**到 `.nuclear-dev/approvals/archive/<stage>-<UTC时间戳>.json`，再原子写新批准；旧件内容完整保留。
+- 审计记录标记为 `phase=human-resign`，含 `replaced_sha256` 与 `archived` 路径；重新签署同样必须真人显式确认。
+- 重新签署后请重新跑 `gate <阶段> --json`；只有冻结内核通过才算批准有效。
+
 ## 审计记录
 
-每笔签署会追加一条 `phase=human-signature` 的审计记录到 `.nuclear-dev/audit`，记录签署人、组织、阶段、scope 与哈希；审计写失败会如实警告，但不改变批准结果（审计是线索，不是证据）。
+每笔签署/重新签署会追加一条 `phase=human-signature` 或 `human-resign` 的审计记录到 `.nuclear-dev/audit`，记录签署人、组织、阶段、scope 与哈希；审计写失败会如实警告，但不改变批准结果（审计是线索，不是证据）。
 
 ## 与现有工具的关系
 
