@@ -10,6 +10,7 @@
 
 ### 新增
 
+- **统一 Web 控制台（kit-console）**：本地界面集中项目初始化、七阶段状态与 gate、按 Schema 生成/保存产物草稿、证据登记、过程资产浏览、体检与签署入口；DSH 面板「核能流程」页加入口链接。控制台不代签、不绕过门禁。
 - **安装器同步过程资产**：`nuclear-setup/scripts/install.py` 与 `tools/deploy_nuclear_dev_agent.py` 现在一次安装 10 个核能 Skill + 40 个过程资产 Skill（共 50 个）；`--no-process-assets` 可退回到仅装核心。
 - **人工签署台重新签署**：已签署阶段现在可在首页点"重新签署"（向导需显式输入 `re-sign`）；旧批准先归档到 `approvals/archive/` 并写 `human-resign` 审计，不再提示"批准文件已存在"死路。
 - **人工签署台（approval-desk）**：提供本地 Web 签署台（仅 127.0.0.1）与终端交互向导，真人填写/核对签署信息后生成合规批准 JSON，实时计算 SHA-256、写审计线索。明确不代签、不自动批准、不绕过门禁。

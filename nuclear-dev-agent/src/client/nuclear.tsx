@@ -8,7 +8,10 @@ import { usePoll, type NuclearProjectRow, type NuclearStageRow, type TicketNucle
 import { Button, Dot, Icon, Tag, type DotState, type TagTone } from './controls.tsx'
 import { useAction, usePanel } from './provider.tsx'
 import { valueLabel } from './text.ts'
-import { Hint, LabelValue, LoadState, Section, StatusHead, When } from './widgets.tsx'
+import { Hint, LabelValue, LoadState, Section, StatusHead, When, ExternalLink } from './widgets.tsx'
+
+/** Local unified console started by `kit-console/scripts/kitctl.py serve`; override via __KIT_CONSOLE_URL__ at build time. */
+const CONSOLE_URL = (globalThis as { __KIT_CONSOLE_URL__?: string }).__KIT_CONSOLE_URL__ || 'http://127.0.0.1:8766/'
 
 const DOT: Record<NuclearStageRow['state'], DotState> = { passed: 'done', 'awaiting-approval': 'warning', blocked: 'error',
   missing: 'idle' }
@@ -105,6 +108,7 @@ export function NuclearPage() {
       {header.pythonVersion && <LabelValue label={t('nuclearPython')} value={header.pythonVersion} />}
       <Button variant="outline" size="sm" icon={<Icon name="refresh" size={14} />} disabled={refresh.busy}
         onClick={() => { void refresh.run() }}>{t('nuclearRefresh')}</Button>
+      <ExternalLink href={CONSOLE_URL}>{t('nuclearOpenConsole')}</ExternalLink>
     </div>
     {!data.configured && <Hint>{t('nuclearOff')}</Hint>}
     {header.problem && <Hint>{header.problem.detail}</Hint>}

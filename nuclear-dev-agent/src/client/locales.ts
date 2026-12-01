@@ -844,6 +844,7 @@ const TEXT = {
   nuclearKitPath: ['工具包', 'Kit'],
   nuclearPython: ['解释器', 'Interpreter'],
   nuclearRefresh: ['重新检查', 'Check again'],
+  nuclearOpenConsole: ['打开统一控制台', 'Open unified console'],
   nuclearCountProjects: ['工作区', 'Workspaces'],
   nuclearCountComplete: ['七阶段全过', 'All seven passed'],
   nuclearProjectHint: ['工作区 {root}；阶段顺序由门禁固定，判定来自 nuclearlib.py。',

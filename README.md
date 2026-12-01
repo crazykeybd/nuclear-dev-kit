@@ -74,6 +74,17 @@ python3 approval-desk/scripts/approve-wizard.py --root /path/to/project --stage 
 
 签署台实时计算哈希、校验格式、写入 `.nuclear-dev/approvals/<stage>.json` 与审计线索；**只把真人填写并确认的信息格式化，不代签、不自动批准、不绕过门禁**。详见 [approval-desk/README.md](approval-desk/README.md)。
 
+## 统一 Web 控制台（插件式界面入口）
+
+`kit-console` 把项目初始化、七阶段门禁、产物草稿、证据登记、过程资产浏览、签署入口集中到本地 Web 界面：
+
+```bash
+python3 kit-console/scripts/kitctl.py serve --root /path/to/project
+# 浏览器打开 http://127.0.0.1:8766/
+```
+
+DSH 面板「核能流程」页有"打开统一控制台"入口。控制台**只调用仓库内真实 CLI**，门禁结论仍由 `nuclearlib.py` 给出；批准只能由真人在独立签署台操作。详见 [kit-console/README.md](kit-console/README.md)。
+
 ## 快速开始
 
 要求 Python 3.7.3 或更高版本，仅使用标准库。
@@ -337,6 +348,7 @@ nuclear-dev-kit/
     check_reasonix_deploy.py # 校验 Reasonix 部署片段
     check_nuclear_dev_agent.py # 校验 agent 包的身份、核能模块与来源记录
     deploy_nuclear_dev_agent.py      # 一条命令部署「核能门禁 + nuclear-dev-agent」
+  kit-console/                       # 统一 Web 控制台：门禁/产物/证据/资产/签署入口
   approval-desk/                     # 真人签署台：本地 Web + 终端向导，写批准 JSON 与审计线索
   process-assets/                    # 独立包：40 个过程资产文档模板 Skill（p1–p9 + 路由器）
     README.md / STAGE-MAPPING.md     # 包说明与七阶段映射
